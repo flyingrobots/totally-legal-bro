@@ -131,7 +131,6 @@ CARGO
 }
 
 @test "npm: optional dependencies and optional peers may be absent but installed licenses count" {
-  skip "Pending optional dependency handling"
   cat > package.json <<'PACKAGE'
 {
   "dependencies": {"required":"1", "platform":"1"},

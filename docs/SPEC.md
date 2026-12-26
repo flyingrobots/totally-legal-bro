@@ -51,7 +51,7 @@ This file defines what the legal sitch should be. It lives at the root of the re
 - Check the first 20 lines of every source file for the correct SPDX identifier and Copyright line matching `ownerName`.
 
 **Dependency Check (The External Sitch)**:
-- Check npm manifests under the adjacent `node_modules`. A package with no declared dependencies needs no installation. Missing direct dependency evidence fails the check.
+- Check npm manifests under the adjacent `node_modules`. A package with no declared dependencies needs no installation. Missing required direct dependency evidence fails the check. Check optional dependencies and optional peers when installed.
 - Use locked offline Cargo metadata and exclude workspace members. Unavailable metadata fails the check.
 - Require exact license string matches under a configured policy. Warn about absent policy where needed, unsupported Go and Python scans, npm workspaces and bundles.
 
@@ -94,6 +94,7 @@ The cases in [mixed.bats](../test/mixed.bats) run in temporary Git checkouts. Ru
 | Path framing | `sources: Git filenames with newlines remain single paths` |
 | Empty dependency set | `npm: a package without dependencies needs no installation or allowlist` |
 | Installed packages | `npm: require evidence for declared dependencies beside each manifest` |
+| Optional packages | `npm: optional dependencies and optional peers may be absent but installed licenses count` |
 | Locked resolution | `cargo: enforce locked offline metadata and exclude workspace members` |
 | Evidence failure | `cargo: missing and invalid metadata fail closed` |
 

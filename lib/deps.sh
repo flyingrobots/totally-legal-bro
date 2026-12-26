@@ -95,10 +95,15 @@ function scan_npm() {
         violations+=("Missing manifest $manifest")
         declared='[]'
     elif ! declared=$(jq -ce '
+        def package_names:
+            if . == null then [] elif type == "object" then keys
+            else error("invalid dependencies") end;
         if type != "object" then error("invalid package") else
-            [.dependencies, .devDependencies, .optionalDependencies, .peerDependencies]
-            | map(select(. != null) | if type == "object" then keys else error("invalid dependencies") end)
-            | add // [] | unique
+            . as $pkg |
+            ((.dependencies | package_names) - (.optionalDependencies | package_names)) +
+            (.devDependencies | package_names) +
+            (.peerDependencies | package_names |
+                map(select($pkg.peerDependenciesMeta[.].optional != true))) | unique
         end' "$manifest" 2>/dev/null); then
         violations+=("Invalid npm manifest $manifest")
         return
