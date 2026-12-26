@@ -76,3 +76,12 @@ setup() {
   [ -L "$hook" ]
   [ ! -e "$hook.bak" ]
 }
+
+@test "init: full yes and no answers apply only to the requested action" {
+  skip "Pending init preservation in #5"
+  create_config
+  printf '%s\n' yes MIT 'New Owner' '' no no | totally-legal-bro init
+  jq -e '.ownerName == "New Owner"' .legalbro.json
+  [ ! -e "$hook" ]
+  [ ! -e .github/workflows/legal-bro.yml ]
+}
