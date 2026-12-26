@@ -251,12 +251,14 @@ function inject_header() (
         *) comment_line="#" ;;
     esac
 
-    # Capture the source mode with GNU or BSD stat. Keep the replacement
-    # private and writable until all header and source bytes are in place.
+    # A numeric mode alone cannot reproduce a source ACL. Copy permissions
+    # first, restrict access during generation, then restore the mode and mask.
     local tmp_file mode
     mode=$(stat -c '%a' "$file" 2>/dev/null) || mode=$(stat -f '%Lp' "$file")
     tmp_file=$(mktemp "${file%/*}/.legalbro.XXXXXXXX")
     trap 'if [[ -n $tmp_file && -f $tmp_file ]]; then rm "$tmp_file"; fi' EXIT
+    cp -p "$file" "$tmp_file"
+    chmod 0600 "$tmp_file"
 
     local has_shebang=false
     if head -n 1 "${file}" | grep -q '^#!'; then

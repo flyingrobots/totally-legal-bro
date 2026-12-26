@@ -114,7 +114,6 @@ HEAD
 }
 
 @test "npm: an empty policy still rejects linked package evidence in report" {
-  skip "Pending evidence and access control fixes"
   echo '{"requiredLicense":"MIT","ownerName":"Test Owner","dependencyPolicy":[]}' > .legalbro.json
   echo '{"dependencies":{"lib":"1"}}' > package.json
   mkdir node_modules actual
@@ -138,7 +137,6 @@ source_acl() {
 }
 
 @test "fix: read-only replacements retain access control entries" {
-  skip "Pending evidence and access control fixes"
   create_source_file acl.sh '#!/bin/sh'
   chmod 0550 acl.sh
   if [[ $OSTYPE == darwin* ]]; then

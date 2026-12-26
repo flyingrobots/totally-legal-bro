@@ -51,7 +51,7 @@ This file defines what the legal sitch should be. It lives at the root of the re
 - Check the first 20 lines of every source file for the complete SPDX identifier and Copyright line matching `ownerName`. Allow an optional `WITH` exception. Group read failures under `headers.unreadable` and exclude them from both valid and missing counts.
 
 **Dependency Check (The External Sitch)**:
-- Check npm manifests under the adjacent `node_modules`. A package with no declared dependencies needs no installation. Missing required direct dependency evidence fails the check. Check optional dependencies and optional peers when installed. An optional dependency can also be listed as a peer. Reject linked npm metadata and links in its installation path.
+- Check npm manifests under the adjacent `node_modules`. A package with no declared dependencies needs no installation. Missing required direct dependency evidence fails the check. Check optional dependencies and optional peers when installed. An optional dependency can also be listed as a peer. Reject linked npm metadata and links in its installation path even without a license allowlist.
 - Run locked offline Cargo metadata outside the checkout with an absolute manifest path. Exclude workspace members. Unavailable metadata fails the check.
 - Require exact license string matches under a configured policy. Warn about absent policy where needed, unsupported Go and Python scans, npm workspaces and bundles.
 
@@ -60,7 +60,7 @@ This file defines what the legal sitch should be. It lives at the root of the re
 - If LICENSE is missing, create a template using `requiredLicense`.
 - If NOTICE is missing, create an empty boilerplate.
 - If README.md is missing the license section, append the legal boilerplate.
-- Skip unreadable sources and report failure after processing the remaining files. Generate each replacement in a temporary sibling before applying the original mode and renaming it. Preserve the shebang and file mode. Reapplying default headers leaves the bytes unchanged.
+- Skip unreadable sources and report failure after processing the remaining files. Generate each replacement in a temporary sibling before applying the original mode and renaming it. Preserve the shebang, file mode and access control list on supported filesystems. Reapplying default headers leaves the bytes unchanged.
 - For any file identified by `check` as missing a header, inject the correct SPDX header using the configured `requiredLicense` and `ownerName` at the top of the file, respecting the file's comment style (e.g., `#` for Python, `//` for JS, `/* */` for C).
 
 ### `totally-legal-bro init` (Getting Wired Up)
@@ -112,5 +112,7 @@ The [header and dependency regressions](../test/review.bats) cover these edge ca
 | Read errors | `headers: read errors stay distinct from missing headers and do not halt repairs` |
 | SPDX matching | `headers: a compound expression cannot pass on its first identifier` |
 | Failure cleanup | `fix: a failed write leaves the original and no temporary sibling` |
+| Linked evidence without a policy | `npm: an empty policy still rejects linked package evidence in report` |
+| Access control | `fix: read-only replacements retain access control entries` |
 
 _Table 2. Header repair tests cover successful and interrupted replacements._

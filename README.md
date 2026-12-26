@@ -175,7 +175,7 @@ Run `totally-legal-bro --json check` in CI. A failed check or a warning produces
 
 | Manifest | Evidence checked |
 | --- | --- |
-| `package.json` | Installed package manifests beneath the adjacent `node_modules`, including scoped and nested installs. Required direct dependencies need local metadata. Optional dependencies and optional peers may be absent. Installed ones still undergo license checks. Symlinks at module roots, scopes, package directories or metadata files fail the scan. A dependency-free package can pass without an install. |
+| `package.json` | Installed package manifests beneath the adjacent `node_modules`, including scoped and nested installs. Required direct dependencies need local metadata. Optional dependencies and optional peers may be absent. Installed ones still undergo license checks. Symlinks at module roots, scopes, package directories or metadata files fail the scan even with an empty policy. A dependency-free package can pass without an install. |
 | `Cargo.toml` | Cargo's default resolution from `cargo metadata --offline --locked --format-version 1`, excluding workspace members. The scan starts at `/` with the absolute manifest path. It trusts the host toolchain and Cargo home. Projects that require checkout-local Cargo configuration may fail to resolve. Prepare the cache and lockfile beforehand. |
 | `requirements.txt`, `go.mod` | Detection only. The tool warns that scanning is unsupported. |
 
@@ -213,7 +213,7 @@ The Bro SHALL:
 ./test.sh   # uses docker-compose; add --build to rebuild image
 ```
 
-Run the same suite locally with Bash, Git, jq and Bats via `PATH="$PWD:$PATH" bats test`. The Docker image pins Bats 1.11.0.
+Run the same suite locally with Bash, Git, jq and Bats via `PATH="$PWD:$PATH" bats test`. The Docker image pins Bats 1.11.0. The permission tests use native macOS ACL tools or the Linux `acl` package on a filesystem with ACL support.
 
 
 ## TITLE XI — CLI FLAGS (THE BRO CODEX)

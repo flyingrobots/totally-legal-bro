@@ -130,7 +130,6 @@ function scan_npm() {
     done < <(jq -r '.[]' <<< "$declared")
     if [[ -z $policy ]]; then
         notes+=("No dependencyPolicy defined for $manifest")
-        return
     fi
 
     # Select package roots, including scoped and nested installs. Ignore files
@@ -148,7 +147,9 @@ function scan_npm() {
             fi
             continue
         fi
-        [[ $pkgfile =~ /node_modules/(@[^/]+/)?[^/]+/package.json$ ]] || continue
+        # Only the license comparison depends on the policy. Links always
+        # invalidate the evidence, including for report with no allowlist.
+        [[ -n $policy && $pkgfile =~ /node_modules/(@[^/]+/)?[^/]+/package\.json$ ]] || continue
         if ! check_packages npm < "$pkgfile"; then
             violations+=("Invalid npm package metadata in $pkgfile")
         fi
