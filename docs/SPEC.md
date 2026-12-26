@@ -48,10 +48,10 @@ This file defines what the legal sitch should be. It lives at the root of the re
 **Artifact Header Check**:
 - Use `git ls-files` to get every tracked file.
 - Skip untracked files, symlinks, unsupported extensions and configured exclusions. Include `.mts`, `.jq` and `.sql`.
-- Check the first 20 lines of every source file for the correct SPDX identifier and Copyright line matching `ownerName`.
+- Check the first 20 lines of every source file for the complete SPDX identifier and Copyright line matching `ownerName`. Allow an optional `WITH` exception. Group read failures under `headers.unreadable` and exclude them from both valid and missing counts.
 
 **Dependency Check (The External Sitch)**:
-- Check npm manifests under the adjacent `node_modules`. A package with no declared dependencies needs no installation. Missing required direct dependency evidence fails the check. Check optional dependencies and optional peers when installed.
+- Check npm manifests under the adjacent `node_modules`. A package with no declared dependencies needs no installation. Missing required direct dependency evidence fails the check. Check optional dependencies and optional peers when installed. An optional dependency can also be listed as a peer. Reject linked npm metadata and links in its installation path.
 - Run locked offline Cargo metadata outside the checkout with an absolute manifest path. Exclude workspace members. Unavailable metadata fails the check.
 - Require exact license string matches under a configured policy. Warn about absent policy where needed, unsupported Go and Python scans, npm workspaces and bundles.
 
@@ -60,7 +60,7 @@ This file defines what the legal sitch should be. It lives at the root of the re
 - If LICENSE is missing, create a template using `requiredLicense`.
 - If NOTICE is missing, create an empty boilerplate.
 - If README.md is missing the license section, append the legal boilerplate.
-- Preserve the shebang and file mode. Reapplying default headers leaves the bytes unchanged.
+- Skip unreadable sources and report failure after processing the remaining files. Generate each replacement in a temporary sibling before applying the original mode and renaming it. Preserve the shebang and file mode. Reapplying default headers leaves the bytes unchanged.
 - For any file identified by `check` as missing a header, inject the correct SPDX header using the configured `requiredLicense` and `ownerName` at the top of the file, respecting the file's comment style (e.g., `#` for Python, `//` for JS, `/* */` for C).
 
 ### `totally-legal-bro init` (Getting Wired Up)
@@ -100,3 +100,17 @@ The cases in [mixed.bats](../test/mixed.bats) run in temporary Git checkouts. Ru
 | Evidence failure | `cargo: missing and invalid metadata fail closed` |
 
 _Table 1. The Cargo fixture checks invocation and metadata handling without requiring a network connection._
+
+The [header and dependency regressions](../test/review.bats) cover these edge cases.
+
+| Behavior | Bats case |
+| --- | --- |
+| Peer precedence | `npm: optional overrides peers without relaxing required peers or dev dependencies` |
+| Linked metadata | `npm: linked evidence cannot satisfy a manifest-relative license check` |
+| Filename length | `fix: valid long source basenames leave room for a temporary sibling` |
+| Mode restoration | `fix: preserve read-only mode and continue to the next source` |
+| Read errors | `headers: read errors stay distinct from missing headers and do not halt repairs` |
+| SPDX matching | `headers: a compound expression cannot pass on its first identifier` |
+| Failure cleanup | `fix: a failed write leaves the original and no temporary sibling` |
+
+_Table 2. Header repair tests cover successful and interrupted replacements._

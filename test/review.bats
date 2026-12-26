@@ -5,7 +5,6 @@
 load test_helper.bash
 
 setup() {
-  skip "Pending fixes for the six review threads"
   cd "$BATS_TEST_TMPDIR"
   git init -q
   create_config

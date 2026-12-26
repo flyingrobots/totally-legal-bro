@@ -100,27 +100,31 @@ function scan_npm() {
             else error("invalid dependencies") end;
         if type != "object" then error("invalid package") else
             . as $pkg |
-            ((.dependencies | package_names) - (.optionalDependencies | package_names)) +
+            (.optionalDependencies | package_names) as $optional |
+            ((.dependencies | package_names) - $optional) +
             (.devDependencies | package_names) +
-            (.peerDependencies | package_names |
+            (((.peerDependencies | package_names) - $optional) |
                 map(select($pkg.peerDependenciesMeta[.].optional != true))) | unique
         end' "$manifest" 2>/dev/null); then
         violations+=("Invalid npm manifest $manifest")
         return
     elif jq -e '.workspaces or .bundledDependencies or .bundleDependencies' "$manifest" >/dev/null; then
         notes+=("Workspace or bundled dependency coverage is incomplete for $manifest")
-    elif [[ $declared == '[]' && ! -d $modules ]]; then
+    elif [[ $declared == '[]' && ! -d $modules && ! -L $modules ]]; then
         return 0
     fi
 
-    if [[ ! -d $modules ]]; then
+    if [[ -L $modules ]]; then
+        violations+=("Linked npm directory $modules")
+        return
+    elif [[ ! -d $modules ]]; then
         violations+=("$manifest node_modules missing. Install dependencies before checking.")
         return
     fi
 
     local package
     while IFS= read -r package; do
-        if [[ ! $package =~ ^(@[^/]+/)?[^./][^/]*$ || ! -f $modules/$package/package.json || -L $modules/$package ]]; then
+        if [[ ! $package =~ ^(@[^/]+/)?[^./][^/]*$ || ! -f $modules/$package/package.json ]]; then
             violations+=("$manifest missing installed metadata for $package")
         fi
     done < <(jq -r '.[]' <<< "$declared")
@@ -132,10 +136,18 @@ function scan_npm() {
     # Select package roots, including scoped and nested installs. Ignore files
     # such as example/package.json inside the installed package.
     listing=$(mktemp)
-    if ! find "$modules" -type f -name package.json -print0 > "$listing"; then
+    if ! find "$modules" \( -type l -o \( -type f -name package.json \) \) -print0 > "$listing"; then
         violations+=("Cannot enumerate packages for $manifest")
     fi
     while IFS= read -r -d '' pkgfile; do
+        # Reject links at dependency boundaries that find will not traverse.
+        # Ordinary executable links in node_modules/.bin are unrelated.
+        if [[ -L $pkgfile ]]; then
+            if [[ $pkgfile =~ /node_modules(/(@[^/]+/)?[^/]+(/package\.json)?)?$ ]]; then
+                violations+=("Linked npm metadata or package $pkgfile")
+            fi
+            continue
+        fi
         [[ $pkgfile =~ /node_modules/(@[^/]+/)?[^/]+/package.json$ ]] || continue
         if ! check_packages npm < "$pkgfile"; then
             violations+=("Invalid npm package metadata in $pkgfile")

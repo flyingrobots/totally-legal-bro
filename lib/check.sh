@@ -79,13 +79,17 @@ function headers_status() {
     local owner_name="$2"
 
     local file status=pass
-    local -a missing_files=()
+    local -a missing_files=() unreadable=()
     load_sources || return 1
     for file in "${SOURCE_FILES[@]}"; do
-        if ! has_header "$file" "$required_license" "$owner_name"; then
+        if has_header "$file" "$required_license" "$owner_name"; then
+            continue
+        elif [[ $? -eq 2 ]]; then
+            unreadable+=("$file")
+        else
             missing_files+=("$file")
-            status=fail
         fi
+        status=fail
     done
     local missing=${#missing_files[@]} total=${#SOURCE_FILES[@]}
     local detail_msg="${missing}/${total} files missing headers"
@@ -96,13 +100,17 @@ function headers_status() {
         detail_msg="${detail_msg}; missing proper headers"
     fi
 
+    if (( ${#unreadable[@]} )); then
+        detail_msg+=", ${#unreadable[@]} unreadable"
+    fi
     jq -n \
         --arg status "${status}" \
         --arg detail "${detail_msg}" \
+        --argjson unreadable "$(array_to_json "${unreadable[@]}")" \
         --argjson total "${total}" \
         --argjson missing "${missing}" \
         --argjson files "$(array_to_json "${missing_files[@]}")" \
-        '{status:$status, detail:$detail, total:$total, missing:$missing, files:$files}'
+        '{status:$status, detail:$detail, total:$total, missing:$missing, files:$files, unreadable:$unreadable}'
 }
 
 function cmd_check() {
@@ -221,6 +229,7 @@ function render_headers_status() {
     fi
 
     echo "Headers: ${color} - ${detail}"
+    jq -r '.unreadable[] | "  Cannot read " + .' <<< "$json"
     if [[ ${missing} -gt 0 ]]; then
         echo "  Files missing headers:"
         echo "${json}" | jq -r '.files[]' | sed 's/^/    → /'

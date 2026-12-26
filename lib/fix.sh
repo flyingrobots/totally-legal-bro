@@ -207,10 +207,14 @@ function fix_source_headers() {
 
     echo "Fixing source file headers..."
 
-    local file fixed=0
+    local file fixed=0 unreadable=0
     load_sources || return 1
     for file in "${SOURCE_FILES[@]}"; do
         if has_header "$file" "$required_license" "$owner_name"; then
+            continue
+        elif [[ $? -eq 2 ]]; then
+            echo "  Cannot read $file. Skipping header repair." >&2
+            unreadable=$((unreadable + 1))
             continue
         fi
         inject_header "./$file" "$required_license" "$owner_name" "$year" "$header_template"
@@ -220,12 +224,13 @@ function fix_source_headers() {
 
     if [[ ${fixed} -gt 0 ]]; then
         echo -e "  ${GREEN}Fixed ${fixed} file(s)${NC}"
-    else
+    elif (( unreadable == 0 )); then
         echo -e "  ${GREEN}All files have proper headers${NC}"
     fi
+    (( unreadable == 0 ))
 }
 
-function inject_header() {
+function inject_header() (
     local file="$1"
     local license="$2"
     local owner="$3"
@@ -246,9 +251,12 @@ function inject_header() {
         *) comment_line="#" ;;
     esac
 
-    local tmp_file
-    tmp_file=$(mktemp "${file}.legalbro.XXXXXXXX")
-    cp -p "${file}" "${tmp_file}"
+    # Capture the source mode with GNU or BSD stat. Keep the replacement
+    # private and writable until all header and source bytes are in place.
+    local tmp_file mode
+    mode=$(stat -c '%a' "$file" 2>/dev/null) || mode=$(stat -f '%Lp' "$file")
+    tmp_file=$(mktemp "${file%/*}/.legalbro.XXXXXXXX")
+    trap 'if [[ -n $tmp_file && -f $tmp_file ]]; then rm "$tmp_file"; fi' EXIT
 
     local has_shebang=false
     if head -n 1 "${file}" | grep -q '^#!'; then
@@ -286,6 +294,8 @@ function inject_header() {
         fi
     } > "${tmp_file}"
 
-    mv "${tmp_file}" "${file}"
+    chmod "$mode" "$tmp_file"
+    mv "$tmp_file" "$file"
+    tmp_file=''
     echo "  → Fixed ${file}"
-}
+) </dev/null

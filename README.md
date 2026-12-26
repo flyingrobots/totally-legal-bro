@@ -167,13 +167,15 @@ The Subject Repository SHALL maintain `.legalbro.json` at its root:
 
 Run from the Git checkout root. All three commands use tracked, regular files. They skip symlinks and untracked files. An empty index selects no files. A failed Git listing stops the scan. Use `headerExcludes` for files that must retain their original bytes. Entries are relative paths to files or directories. Absolute paths and parent traversal are rejected. Exclusions affect only headers.
 
+The checker reads the first 20 lines. The SPDX identifier may be followed by a `WITH` exception and a comment closer. A longer expression such as `MIT OR Apache-2.0` does not match a requirement for `MIT` alone. Check and report list read failures separately under `headers.unreadable`. The fixer skips unreadable files, processes the remaining sources and exits unsuccessfully if any read failed.
+
 ## TITLE VII — DEPENDENCY LICENSE COMPLIANCE
 
 Run `totally-legal-bro --json check` in CI. A failed check or a warning produces a nonzero exit. Use `check --manifests sub/package.json,other/Cargo.toml` to select manifests explicitly.
 
 | Manifest | Evidence checked |
 | --- | --- |
-| `package.json` | Installed package manifests beneath the adjacent `node_modules`, including scoped and nested installs. Required direct dependencies need local metadata. Optional dependencies and optional peers may be absent. Installed ones still undergo license checks. A dependency-free package can pass without an install. |
+| `package.json` | Installed package manifests beneath the adjacent `node_modules`, including scoped and nested installs. Required direct dependencies need local metadata. Optional dependencies and optional peers may be absent. Installed ones still undergo license checks. Symlinks at module roots, scopes, package directories or metadata files fail the scan. A dependency-free package can pass without an install. |
 | `Cargo.toml` | Cargo's default resolution from `cargo metadata --offline --locked --format-version 1`, excluding workspace members. The scan starts at `/` with the absolute manifest path. It trusts the host toolchain and Cargo home. Projects that require checkout-local Cargo configuration may fail to resolve. Prepare the cache and lockfile beforehand. |
 | `requirements.txt`, `go.mod` | Detection only. The tool warns that scanning is unsupported. |
 

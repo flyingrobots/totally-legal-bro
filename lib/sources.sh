@@ -38,9 +38,10 @@ load_sources() {
 has_header() {
   local file=$1 license=$2 owner=$3 header line
   local spdx=false copyright=false
-  header=$(head -n 20 "./$file") || exit 1
+  local suffix='([[:space:]]+WITH[[:space:]]+[[:alnum:].-]+)?[[:space:]]*(\*/)?[[:space:]]*$'
+  header=$(head -n 20 "./$file" 2>/dev/null) || return 2
   while IFS= read -r line; do
-    if [[ $line =~ SPDX-License-Identifier:[[:space:]]*"$license"([[:space:]]|$) ]]; then
+    if [[ $line =~ SPDX-License-Identifier:[[:space:]]*"$license"$suffix ]]; then
       spdx=true
     fi
     if [[ $line == *Copyright*'©'*"$owner"* || $line == *Copyright*'(c)'*"$owner"* ]]; then
