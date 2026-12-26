@@ -4,7 +4,7 @@
 
 The tool runs off the CLI. It's gotta be super fast, so we aren't doing any crazy database stuff. The entire vibe is built around three core principles:
 
-**Trust git**: We use `git ls-files` for everything. If Git ignores it (`.gitignore`), we ignore it. Low effort, high payoff.
+Use the Git index to select header candidates. A failed listing stops the scan. An empty index selects no files.
 
 **The Target Vibe (Config)**: Every check relies on a single, minimal config file: `.legalbro.json`.
 
@@ -19,6 +19,7 @@ This file defines what the legal sitch should be. It lives at the root of the re
 | `requiredLicense` | string | MANDATORY. The SPDX ID for the main repo license (e.g., "MIT", "Apache-2.0"). Used to check the LICENSE file and headers. |
 | `ownerName` | string | MANDATORY. The copyright holder's name for new headers (e.g., "The Totally Legal Bro Team"). |
 | `headerTemplate` | string | OPTIONAL. A custom template string for SPDX headers if the default isn't chill enough. |
+| `headerExcludes` | array<string> | Optional literal repository-relative file and directory paths excluded from header checks and repairs. |
 | `dependencyPolicy` | array<string> | OPTIONAL. A list of APPROVED SPDX licenses for external dependencies. If a dependency license isn't on this list, check fails. |
 
 ### Example Config (`.legalbro.json`):
@@ -46,19 +47,20 @@ This file defines what the legal sitch should be. It lives at the root of the re
 
 **Artifact Header Check**:
 - Use `git ls-files` to get every tracked file.
-- Skip: Files without standard comments (like .txt, images, assets) and files in the default exclude list (can be extended via config later).
+- Skip untracked files, symlinks, unsupported extensions and configured exclusions. Include `.mts`, `.jq` and `.sql`.
 - Check the first 20 lines of every source file for the correct SPDX identifier and Copyright line matching `ownerName`.
 
 **Dependency Check (The External Sitch)**:
-- Scan known manifest files (package.json, requirements.txt, etc.).
-- Use an internal library (or external tool hook) to map installed dependencies to their licenses.
-- **CRITICAL**: If any dependency license is not in the `dependencyPolicy` list, the check fails hard.
+- Check npm manifests under the adjacent `node_modules`. A package with no declared dependencies needs no installation. Missing direct dependency evidence fails the check.
+- Use locked offline Cargo metadata and exclude workspace members. Unavailable metadata fails the check.
+- Require exact license string matches under a configured policy. Warn about absent policy where needed, unsupported Go and Python scans, npm workspaces and bundles.
 
 ### `totally-legal-bro fix` (The Wizard Mode)
 
 - If LICENSE is missing, create a template using `requiredLicense`.
 - If NOTICE is missing, create an empty boilerplate.
 - If README.md is missing the license section, append the legal boilerplate.
+- Preserve the shebang and file mode. Reapplying default headers leaves the bytes unchanged.
 - For any file identified by `check` as missing a header, inject the correct SPDX header using the configured `requiredLicense` and `ownerName` at the top of the file, respecting the file's comment style (e.g., `#` for Python, `//` for JS, `/* */` for C).
 
 ### `totally-legal-bro init` (Getting Wired Up)
@@ -78,4 +80,21 @@ This file defines what the legal sitch should be. It lives at the root of the re
 
 ---
 
-That's the spec, bro. It handles the core repo files, the headers, the external libraries, and has auto-fix/enforcement built in. We should start coding up that config file logic first. That's the foundation. Trust.
+## Regression coverage
+
+The cases in [mixed.bats](../test/mixed.bats) run in temporary Git checkouts. Run `PATH="$PWD:$PATH" bats test/mixed.bats` from the repository root.
+
+| Behavior | Bats case |
+| --- | --- |
+| Header scope | `sources: check, report and fix agree on tracked files and literal exclusions` |
+| Empty index | `sources: an empty index never enables filesystem traversal` |
+| Git failure | `sources: a failed Git listing cannot pass or rewrite untracked files` |
+| Invalid exclusion | `sources: reject exclusions outside the checkout` |
+| Repeated repairs | `sources: shebang, mode and bytes survive repeated fixes` |
+| Path framing | `sources: Git filenames with newlines remain single paths` |
+| Empty dependency set | `npm: a package without dependencies needs no installation or allowlist` |
+| Installed packages | `npm: require evidence for declared dependencies beside each manifest` |
+| Locked resolution | `cargo: enforce locked offline metadata and exclude workspace members` |
+| Evidence failure | `cargo: missing and invalid metadata fail closed` |
+
+_Table 1. The Cargo fixture checks invocation and metadata handling without requiring a network connection._
