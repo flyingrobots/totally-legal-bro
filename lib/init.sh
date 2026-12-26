@@ -12,9 +12,10 @@ function cmd_init() {
     # Check if already initialized
     if config_exists; then
         echo -e "${YELLOW}Warning: ${CONFIG_FILE} already exists${NC}"
-        read -p "Overwrite? (y/N): " -n 1 -r
+        local overwrite
+        read -r -p "Overwrite? (y/N): " overwrite
         echo
-        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+        if [[ ! $overwrite =~ ^[Yy]([Ee][Ss])?$ ]]; then
             echo "Aborting."
             exit 0
         fi
@@ -29,16 +30,16 @@ function cmd_init() {
     local setup_hooks="y"
     local setup_ci="y"
 
-    read -p "Required License (SPDX ID, e.g., MIT, Apache-2.0): " required_license
-    while [[ -z "${required_license}" ]]; do
+    read -r -p "Required License (SPDX ID, e.g., MIT, Apache-2.0): " required_license
+    while [[ -z "${required_license//[[:space:]]/}" ]]; do
         echo -e "${RED}License is required${NC}"
-        read -p "Required License (SPDX ID, e.g., MIT, Apache-2.0): " required_license
+        read -r -p "Required License (SPDX ID, e.g., MIT, Apache-2.0): " required_license
     done
 
-    read -p "Owner Name (e.g., Your Name or Company): " owner_name
-    while [[ -z "${owner_name}" ]]; do
+    read -r -p "Owner Name (e.g., Your Name or Company): " owner_name
+    while [[ -z "${owner_name//[[:space:]]/}" ]]; do
         echo -e "${RED}Owner name is required${NC}"
-        read -p "Owner Name (e.g., Your Name or Company): " owner_name
+        read -r -p "Owner Name (e.g., Your Name or Company): " owner_name
     done
 
     # Optional: dependency policy
@@ -47,10 +48,11 @@ function cmd_init() {
     echo "Enter approved SPDX licenses for dependencies, one per line."
     echo "Leave blank and press Enter when done."
 
+    local license
     local dep_licenses=()
     while true; do
-        read -p "License (or blank to finish): " license
-        if [[ -z "${license}" ]]; then
+        read -r -p "License (or blank to finish): " license
+        if [[ -z "${license//[[:space:]]/}" ]]; then
             break
         fi
         dep_licenses+=("${license}")
@@ -79,17 +81,17 @@ function cmd_init() {
 
     # Set up git hooks
     echo ""
-    read -p "Set up git pre-commit hook? (Y/n): " -n 1 -r setup_hooks
+    read -r -p "Set up git pre-commit hook? (Y/n): " setup_hooks
     echo
-    if [[ ! $setup_hooks =~ ^[Nn]$ ]]; then
+    if [[ -z $setup_hooks || $setup_hooks =~ ^[Yy]([Ee][Ss])?$ ]]; then
         setup_git_hook
     fi
 
     # Set up CI
     echo ""
-    read -p "Generate GitHub Actions CI workflow? (Y/n): " -n 1 -r setup_ci
+    read -r -p "Generate GitHub Actions CI workflow? (Y/n): " setup_ci
     echo
-    if [[ ! $setup_ci =~ ^[Nn]$ ]]; then
+    if [[ -z $setup_ci || $setup_ci =~ ^[Yy]([Ee][Ss])?$ ]]; then
         setup_github_ci
     fi
 
@@ -108,6 +110,11 @@ function setup_git_hook() {
 
     mkdir -p "${hooks_dir}"
 
+    if [[ -L $hook_file || ( -e $hook_file && ! -f $hook_file ) ]]; then
+        echo "Cannot update $hook_file. Hook setup requires a regular file." >&2
+        return 1
+    fi
+
     # Check if hook already exists
     if [[ -f "${hook_file}" ]]; then
         # Check if our hook is already in there
@@ -115,6 +122,15 @@ function setup_git_hook() {
             echo -e "${YELLOW}Git hook already configured${NC}"
             return
         fi
+
+        # Preserve the previous hook even when an earlier backup exists.
+        local backup="$hook_file.bak" index=0
+        while [[ -e $backup || -L $backup ]]; do
+            index=$((index + 1))
+            backup="$hook_file.bak.$index"
+        done
+        cp -p "$hook_file" "$backup"
+        echo "Backed up existing pre-commit hook to $backup"
 
         # Append to existing hook
         echo -e "${YELLOW}Appending to existing pre-commit hook${NC}"

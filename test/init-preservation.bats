@@ -11,13 +11,11 @@ setup() {
 }
 
 @test "init: preserve backslashes and reject blank required answers" {
-  skip "Pending init preservation in #5"
   printf '%s\n' '   ' MIT '   ' 'Acme\Tools' 'BSD\test' '  ' n n | totally-legal-bro init
   jq -e '.requiredLicense == "MIT" and .ownerName == "Acme\\Tools" and .dependencyPolicy == ["BSD\\test"]' .legalbro.json
 }
 
 @test "init: keep hook and workflow answers independent" {
-  skip "Pending init preservation in #5"
   printf '%s\n' MIT Example '' n n | totally-legal-bro init
   [ ! -e "$hook" ]
   [ ! -e .github/workflows/legal-bro.yml ]
@@ -27,7 +25,6 @@ setup() {
 }
 
 @test "init: back up the original hook once and keep repeat setup byte-identical" {
-  skip "Pending init preservation in #5"
   printf '#!/bin/sh\necho original\n' > "$hook"
   chmod 0751 "$hook"
   cp "$hook" original
@@ -46,7 +43,6 @@ setup() {
 }
 
 @test "init: preserve an older backup when a different hook needs a new one" {
-  skip "Pending init preservation in #5"
   printf 'previous backup\n' > "$hook.bak"
   printf '#!/bin/sh\necho current\n' > "$hook"
   chmod +x "$hook"
@@ -66,7 +62,6 @@ setup() {
 }
 
 @test "init: refuse to append through a linked hook" {
-  skip "Pending init preservation in #5"
   printf '#!/bin/sh\necho unchanged\n' > original
   cp original external
   ln -s "$PWD/external" "$hook"
@@ -78,7 +73,6 @@ setup() {
 }
 
 @test "init: full yes and no answers apply only to the requested action" {
-  skip "Pending init preservation in #5"
   create_config
   printf '%s\n' yes MIT 'New Owner' '' no no | totally-legal-bro init
   jq -e '.ownerName == "New Owner"' .legalbro.json

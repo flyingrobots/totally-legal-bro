@@ -65,9 +65,10 @@ This file defines what the legal sitch should be. It lives at the root of the re
 
 ### `totally-legal-bro init` (Getting Wired Up)
 
-- Creates the mandatory `.legalbro.json` file if it doesn't exist, using defaults and prompting the user for `requiredLicense` and `ownerName`.
-- Sets up a Git pre-commit hook that automatically runs `totally-legal-bro check` on modified files before a commit is allowed.
-- Generates boilerplate CI job configs (e.g., `.github/workflows/legal-bro.yml`) that run `totally-legal-bro check` on every pull request.
+- Read one literal line per answer. Require a nonblank license and owner. A blank policy line ends the list. Ask before replacing a configuration.
+- Offer the pre-commit hook and workflow separately. Both prompts default to yes and accept single letters or full words.
+- Back up an existing regular hook with its mode before appending the check. Use `pre-commit.bak`, then numbered backups. Leave configured hooks alone. Refuse a linked hook.
+- Offer to generate `.github/workflows/legal-bro.yml` without replacing an existing file.
 
 ### `totally-legal-bro report`
 
@@ -116,3 +117,21 @@ The [header and dependency regressions](../test/review.bats) cover these edge ca
 | Access control | `fix: read-only replacements retain access control entries` |
 
 _Table 2. Header repair tests cover successful and interrupted replacements._
+
+The [installer tests](../test/install.bats) run the checkout installer under temporary homes. The [initialization tests](../test/init-preservation.bats) use fresh Git repositories.
+
+| Area | Bats case |
+| --- | --- |
+| Installation | `install: copy a runnable CLI, libraries and license templates` |
+| Installation | `install: add one PATH entry to both existing profiles across repeat installs` |
+| Installation | `install: declining overwrite preserves the installed command and profiles` |
+| Installation | `install: confirming overwrite refreshes the installed command` |
+| Initialization | `init: preserve backslashes and reject blank required answers` |
+| Initialization | `init: keep hook and workflow answers independent` |
+| Initialization | `init: back up the original hook once and keep repeat setup byte-identical` |
+| Initialization | `init: preserve an older backup when a different hook needs a new one` |
+| Initialization | `init: leave an already configured hook alone` |
+| Initialization | `init: refuse to append through a linked hook` |
+| Initialization | `init: full yes and no answers apply only to the requested action` |
+
+_Table 3. Installation and setup regressions adapted from PR #2._

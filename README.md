@@ -76,9 +76,9 @@ export PATH="$HOME/.totally-legal-bro:$PATH"
 totally-legal-bro init
 ```
 
-The Bro SHALL create an empty `.legalbro.json` (the Binding Covenant).   
+Enter the required SPDX identifier and owner, then one allowed dependency license per line. A blank line ends the list. `init` writes the answers to `.legalbro.json` and asks before overwriting an existing file. Press Enter after each answer. Backslashes are literal.
 
-The Operator SHALL be obligated to fill in details found within `.legalbro.json` to ensure accurate application of The Stoke.
+Hook setup and GitHub Actions setup are separate choices. Press Enter to accept either default or type `no` to decline. If you opt into hook setup, `init` backs up a regular pre-commit hook before appending the check. The first backup is `.git/hooks/pre-commit.bak`. Later backups use the next free numbered suffix, starting with `.bak.1`. An existing check is left alone. Hook setup refuses symbolic links.
 
 #### §1.1(e) Atonement and Verification
 
