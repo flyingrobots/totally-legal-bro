@@ -129,3 +129,23 @@ CARGO
   run_tlb --json check
   jq -e '.dependencies.status == "fail"' <<< "$output"
 }
+
+@test "npm: optional dependencies and optional peers may be absent but installed licenses count" {
+  skip "Pending optional dependency handling"
+  cat > package.json <<'PACKAGE'
+{
+  "dependencies": {"required":"1", "platform":"1"},
+  "optionalDependencies": {"platform":"1", "extra":"1"},
+  "peerDependencies": {"extension":"1"},
+  "peerDependenciesMeta": {"extension":{"optional":true}}
+}
+PACKAGE
+  mkdir -p node_modules/required
+  echo '{"name":"required","license":"MIT"}' > node_modules/required/package.json
+  run_tlb --json check
+  jq -e '.dependencies.status == "pass"' <<< "$output"
+  mkdir -p node_modules/extension
+  echo '{"name":"extension","version":"1","license":"GPL-3.0"}' > node_modules/extension/package.json
+  run_tlb --json check
+  jq -e '.dependencies.violations == ["extension@1 (GPL-3.0)"]' <<< "$output"
+}
