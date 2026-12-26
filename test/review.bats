@@ -112,3 +112,46 @@ HEAD
   git diff --exit-code -- script.sh
   [ -z "$(find . -name '*.legalbro.*' ! -name .legalbro.json)" ]
 }
+
+@test "npm: an empty policy still rejects linked package evidence in report" {
+  skip "Pending evidence and access control fixes"
+  echo '{"requiredLicense":"MIT","ownerName":"Test Owner","dependencyPolicy":[]}' > .legalbro.json
+  echo '{"dependencies":{"lib":"1"}}' > package.json
+  mkdir node_modules actual
+  echo '{"name":"lib","license":"MIT"}' > actual/package.json
+  ln -s ../actual node_modules/lib
+  totally-legal-bro fix --no-headers
+  run_tlb --json report
+  jq -e '.dependencies | .status == "fail" and (.violations | length) > 0' <<< "$output"
+  [ "$status" -ne 0 ]
+  run_tlb report
+  [ "$status" -ne 0 ]
+  assert_output_contains "NON-COMPLIANT"
+}
+
+source_acl() {
+  if [[ $OSTYPE == darwin* ]]; then
+    /bin/ls -le "$1" | sed '1d'
+  else
+    getfacl -cp "$1"
+  fi
+}
+
+@test "fix: read-only replacements retain access control entries" {
+  skip "Pending evidence and access control fixes"
+  create_source_file acl.sh '#!/bin/sh'
+  chmod 0550 acl.sh
+  if [[ $OSTYPE == darwin* ]]; then
+    chmod +a 'everyone deny execute' acl.sh
+  else
+    setfacl -m 'g::---,m::r-x' acl.sh
+  fi
+  local before
+  before=$(source_acl acl.sh)
+  [ -n "$before" ]
+  run_tlb fix --headers-only
+  [ "$status" -eq 0 ]
+  grep -q '^# SPDX' acl.sh
+  [ "$(find acl.sh -perm 0550)" = acl.sh ]
+  [ "$(source_acl acl.sh)" = "$before" ]
+}
