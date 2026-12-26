@@ -111,24 +111,24 @@ totally-legal-bro fix [--no-headers | --headers-only]
 ```
 
 - Conjures `LICENSE`/`NOTICE` if missing
-- Injects SPDX headers (honors shebangs, comment styles, `.gitignore`)
+- Adds SPDX headers to tracked sources and preserves shebangs and file modes.
 - Ensures README license section matches config
 
 ### §2.3 Verification of Legal Integrity
 
 ```bash
-totally-legal-bro check [--json] [--manifests path1,path2]
+totally-legal-bro [--json] check [--manifests path1,path2]
 ```
 
 - Validates `LICENSE` contents
 - Verifies `README` license mention
 - Audits SPDX headers
-- Scans dependency licenses (npm by inspecting `node_modules/*/package.json` licenses; others `TODO`; warns if `node_modules` absent if `package.json` exists)
+- Checks installed npm packages and locked Cargo metadata offline.
 
 ### §2.4 Reporting Requirements
 
 ```bash
-totally-legal-bro report [--json]
+totally-legal-bro [--json] report
 ```
 
 Produces a dossier: file status, dependency findings, vibe score (beta, spiritual).
@@ -152,7 +152,7 @@ The Subject Repository SHALL maintain `.legalbro.json` at its root:
 {
   "requiredLicense": "Apache-2.0",
   "ownerName": "Your Name <you@example.com>",
-  "headerTemplate": "/*\n * SPDX-License-Identifier: {{LICENSE}}\n * Copyright (c) {{YEAR}} {{OWNER}}\n */",
+  "headerExcludes": ["archive/", "fixtures/original.sql"],
   "dependencyPolicy": ["MIT", "Apache-2.0", "BSD-3-Clause"]
 }
 ```
@@ -162,19 +162,33 @@ The Subject Repository SHALL maintain `.legalbro.json` at its root:
 | `requiredLicense` | ✅ | SPDX license identifier (e.g., `MIT`, `Apache-2.0`) |
 | `ownerName` | ✅ | Copyright holder name and/or email |
 | `headerTemplate` | ❌ | Custom header; supports `{{LICENSE}}`, `{{OWNER}}`, `{{YEAR}}` |
-| `dependencyPolicy` | ❌ | Approved dependency licenses (empty = allow all) |
+| `headerExcludes` | ❌ | Literal paths to skip when checking or fixing headers |
+| `dependencyPolicy` | ❌ | Exact license strings to accept for dependencies |
+
+Run from the Git checkout root. All three commands use tracked, regular files. They skip symlinks and untracked files. An empty index selects no files. A failed Git listing stops the scan. Use `headerExcludes` for files that must retain their original bytes. Entries are relative paths to files or directories. Absolute paths and parent traversal are rejected. Exclusions affect only headers.
+
+The checker reads the first 20 lines. The SPDX identifier may be followed by a `WITH` exception and a comment closer. A longer expression such as `MIT OR Apache-2.0` does not match a requirement for `MIT` alone. Check and report list read failures separately under `headers.unreadable`. The fixer skips unreadable files, processes the remaining sources and exits unsuccessfully if any read failed.
 
 ## TITLE VII — DEPENDENCY LICENSE COMPLIANCE
 
-- **npm**: enforced by inspecting `node_modules/*/package.json` license fields; fails on licenses outside `dependencyPolicy`; warns if `node_modules` missing.
-- **pip / go / cargo**: TODO; currently warns.
-- Absence of policy = all licenses allowed (but you accept the vibes risk).
+Run `totally-legal-bro --json check` in CI. A failed check or a warning produces a nonzero exit. Use `check --manifests sub/package.json,other/Cargo.toml` to select manifests explicitly.
+
+| Manifest | Evidence checked |
+| --- | --- |
+| `package.json` | Installed package manifests beneath the adjacent `node_modules`, including scoped and nested installs. Required direct dependencies need local metadata. Optional dependencies and optional peers may be absent. Installed ones still undergo license checks. Symlinks at module roots, scopes, package directories or metadata files fail the scan even with an empty policy. A dependency-free package can pass without an install. |
+| `Cargo.toml` | Cargo's default resolution from `cargo metadata --offline --locked --format-version 1`, excluding workspace members. The scan starts at `/` with the absolute manifest path. It trusts the host toolchain and Cargo home. Projects that require checkout-local Cargo configuration may fail to resolve. Prepare the cache and lockfile beforehand. |
+| `requirements.txt`, `go.mod` | Detection only. The tool warns that scanning is unsupported. |
+
+_Table 1. Dependency evidence comes from local files. The scanner does not install packages._
+
+A policy matches each complete license string. For example, `MIT OR Apache-2.0` needs its own entry. Missing license evidence or unavailable locked metadata fails the check. An empty allowlist warns when a policy is needed. npm workspaces and bundled packages also warn. The scanner cannot prove complete dependency coverage or interpret license terms.
 
 ## TITLE VIII — SUPPORTED JURISDICTIONS (LANGUAGES)
 
-- Hash comments: Python, Ruby, Bash, LaTeX  
-- Block comments: JavaScript/TypeScript, Go, Rust, C/C++, Java, PHP   
-- Exempt: JSON, TOML, YAML, XML, Markdown (data/config)   
+- `#` comments in Python, Ruby, Bash and jq.
+- `%` comments in LaTeX and `--` comments in SQL.
+- Block comments in JavaScript, TypeScript (including `.mts`), Go, Rust, C/C++, Java and PHP.
+- JSON, TOML, YAML, XML and Markdown have no header requirement.
 
 Example header:
 
@@ -190,7 +204,7 @@ Example header:
 The Bro SHALL:
 
 - Ensure that shebang lines stay first; headers follow.
-- Honor `.gitignore` by using `git ls-files` (configurable via `GIT_CMD`).
+- Use the Git index (configurable via `GIT_CMD`). Tracked files remain in scope even if a later ignore rule matches.
 - Permit common copyright symbols: `©` or `(c)` accepted.
 
 ## TITLE X — TESTING REGIME
@@ -199,7 +213,7 @@ The Bro SHALL:
 ./test.sh   # uses docker-compose; add --build to rebuild image
 ```
 
-Powered by `bats-core` (pinned 1.11.0) and Docker for hermetic vibes.
+Run the same suite locally with Bash, Git, jq and Bats via `PATH="$PWD:$PATH" bats test`. The Docker image pins Bats 1.11.0. The permission tests use native macOS ACL tools or the Linux `acl` package on a filesystem with ACL support.
 
 
 ## TITLE XI — CLI FLAGS (THE BRO CODEX)

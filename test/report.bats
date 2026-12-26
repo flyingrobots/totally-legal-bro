@@ -8,11 +8,6 @@ setup() {
     cd "${REPO_DIR}"
 }
 
-teardown() {
-    cd /
-    rm -rf "${REPO_DIR}"
-}
-
 @test "report: shows configuration summary" {
     create_config "MIT" "Test Company"
 

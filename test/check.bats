@@ -8,11 +8,6 @@ setup() {
     cd "${REPO_DIR}"
 }
 
-teardown() {
-    cd /
-    rm -rf "${REPO_DIR}"
-}
-
 @test "check: fails when no config exists" {
     run_tlb check
 

@@ -128,10 +128,11 @@ function report_status() {
 
 function report_headers() {
     local json="$1"
-    local status missing total
+    local status missing total unreadable
     status=$(echo "${json}" | jq -r '.status')
     missing=$(echo "${json}" | jq -r '.missing')
     total=$(echo "${json}" | jq -r '.total')
+    unreadable=$(jq '.unreadable | length' <<< "$json")
 
     local color="${GREEN}PASS${NC}"
     if [[ "${status}" == "fail" ]]; then
@@ -141,12 +142,13 @@ function report_headers() {
 
     echo "Headers: ${color}"
     echo "  Total files: ${total}"
-    echo "  Valid headers: $((total - missing))"
+    echo "  Valid headers: $((total - missing - unreadable))"
+    jq -r '.unreadable[] | "  Cannot read " + .' <<< "$json"
     if [[ "${missing}" -gt 0 ]]; then
         echo "  Missing headers: ${missing}"
         echo "  Files needing headers:"
         echo "${json}" | jq -r '.files[]? | "    - " + .'
-    else
+    elif (( unreadable == 0 )); then
         echo "  All headers present"
     fi
 }

@@ -11,11 +11,11 @@ setup() {
   cat > minimal.sh <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-source /app/lib/deps.sh
+source "$1"
 unset -f get_dependency_policy || true
 scan_dependencies
 EOF
-  run bash minimal.sh
+  run bash minimal.sh "$BATS_TEST_DIRNAME/../lib/deps.sh"
   [ "$status" -ne 0 ]
   [[ "$output" == *"get_dependency_policy is not defined"* ]]
 }
