@@ -24,9 +24,10 @@ setup() {
 }
 
 @test "init: creates GitHub Actions workflow" {
-    echo -e "Apache-2.0\nAcme Corp\n\ny" | totally-legal-bro init
+    printf '%s\n' Apache-2.0 'Acme Corp' '' n y | totally-legal-bro init
 
     [ -f .github/workflows/legal-bro.yml ]
+    [ ! -e .git/hooks/pre-commit ]
 
     # Check workflow contains the check command
     run grep "totally-legal-bro check" .github/workflows/legal-bro.yml
