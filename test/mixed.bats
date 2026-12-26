@@ -104,10 +104,12 @@ fake_cargo() {
   cat > cargo <<'CARGO'
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "$*" == "metadata --offline --locked --format-version 1 --manifest-path Cargo.toml" ]]
-cat metadata.json
+printf '%s\n' "$PWD" > "$FIXTURE_ROOT/cargo-cwd"
+[[ "$#" == 7 && "$*" == "metadata --offline --locked --format-version 1 --manifest-path $EXPECTED_MANIFEST" ]]
+cat "$FIXTURE_ROOT/metadata.json"
 CARGO
   chmod +x cargo
+  export FIXTURE_ROOT="$PWD" EXPECTED_MANIFEST=Cargo.toml
   export PATH="$PWD:$PATH"
 }
 
@@ -147,4 +149,16 @@ PACKAGE
   echo '{"name":"extension","version":"1","license":"GPL-3.0"}' > node_modules/extension/package.json
   run_tlb --json check
   jq -e '.dependencies.violations == ["extension@1 (GPL-3.0)"]' <<< "$output"
+}
+
+@test "cargo: read nested manifests from outside the checkout" {
+  skip "Pending isolated Cargo invocation"
+  fake_cargo
+  mkdir 'rust project'
+  touch 'rust project/Cargo.toml'
+  export EXPECTED_MANIFEST="$PWD/rust project/Cargo.toml"
+  echo '{"workspace_members":["root"],"packages":[{"id":"root"}]}' > metadata.json
+  run_tlb --json check --manifests "rust project/Cargo.toml"
+  [ "$(cat cargo-cwd)" = / ]
+  jq -e '.dependencies.status == "pass"' <<< "$output"
 }
