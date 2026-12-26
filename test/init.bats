@@ -8,11 +8,6 @@ setup() {
     cd "${REPO_DIR}"
 }
 
-teardown() {
-    cd /
-    rm -rf "${REPO_DIR}"
-}
-
 @test "init: creates config file with required fields" {
     # Simulate user input (license, owner, dep policy, git hook=n, CI=n)
     echo -e "MIT\nTest Company\n\nn\nn" | totally-legal-bro init

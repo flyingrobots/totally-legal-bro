@@ -9,10 +9,7 @@
 setup_test_repo() {
     local repo_dir="${BATS_TEST_TMPDIR}/test-repo"
 
-    # Clean up if exists
-    rm -rf "${repo_dir}"
-
-    # Create fresh repo
+    # Bats owns this unique directory and removes it after the test.
     mkdir -p "${repo_dir}"
     cd "${repo_dir}"
     git init >/dev/null 2>&1

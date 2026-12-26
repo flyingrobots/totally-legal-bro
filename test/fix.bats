@@ -8,11 +8,6 @@ setup() {
     cd "${REPO_DIR}"
 }
 
-teardown() {
-    cd /
-    rm -rf "${REPO_DIR}"
-}
-
 @test "fix: creates LICENSE file when missing" {
     create_config "MIT" "Test Owner"
 

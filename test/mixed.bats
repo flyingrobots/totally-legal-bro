@@ -5,7 +5,6 @@
 load test_helper.bash
 
 setup() {
-  skip "Pending implementation in #3"
   cd "$BATS_TEST_TMPDIR"
   git init -q
   create_config

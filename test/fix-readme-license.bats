@@ -8,11 +8,6 @@ setup() {
     cd "${REPO_DIR}"
 }
 
-teardown() {
-    cd /
-    rm -rf "${REPO_DIR}"
-}
-
 @test "fix: does not duplicate '## License' section" {
     create_config "MIT" "Test"
 

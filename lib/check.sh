@@ -7,6 +7,7 @@
 
 # Shared dependency scanning helpers
 source "${LIB_DIR}/deps.sh"
+source "${LIB_DIR}/sources.sh"
 
 # Global state for tracking failures
 declare -i CHECK_FAILURES=0
@@ -77,50 +78,20 @@ function headers_status() {
     local required_license="$1"
     local owner_name="$2"
 
-    local files
-    files=$(${GIT_CMD} ls-files | grep -E '\\.(sh|bash|py|js|ts|tsx|jsx|go|rs|c|cpp|h|hpp|java|rb|php|tex)$' | grep -v -E '\\.(json|toml|yaml|yml|xml|md|txt)$' || true)
-
-    if [[ -z "${files}" ]]; then
-        files=$(find . -type f \( -name "*.sh" -o -name "*.bash" -o -name "*.py" -o -name "*.js" -o -name "*.ts" -o -name "*.tsx" -o -name "*.jsx" -o -name "*.go" -o -name "*.rs" -o -name "*.c" -o -name "*.cpp" -o -name "*.h" -o -name "*.hpp" -o -name "*.java" -o -name "*.rb" -o -name "*.php" -o -name "*.tex" \) | grep -v -E '\\.(json|toml|yaml|yml|xml|md|txt)$' || true)
-    fi
-
-    if [[ -z "${files}" ]]; then
-        jq -n '{status:"pass", detail:"No source files found", total:0, missing:0, files:[]}'
-        return
-    fi
-
-    local total=0
-    local missing=0
-    local missing_files=()
-
-    while IFS= read -r file; do
-        : $((total++))
-        local header
-        header=$(head -n 20 "${file}")
-
-        local has_spdx=false
-        local has_copyright=false
-
-        if echo "${header}" | grep -E -q "SPDX-License-Identifier:.*${required_license}"; then
-            has_spdx=true
+    local file status=pass
+    local -a missing_files=()
+    load_sources || return 1
+    for file in "${SOURCE_FILES[@]}"; do
+        if ! has_header "$file" "$required_license" "$owner_name"; then
+            missing_files+=("$file")
+            status=fail
         fi
-
-        if echo "${header}" | grep -E -q "Copyright.*(©|\(c\)).*${owner_name}"; then
-            has_copyright=true
-        fi
-
-        if [[ "${has_spdx}" == false ]] || [[ "${has_copyright}" == false ]]; then
-            missing_files+=("${file}")
-            : $((missing++))
-        fi
-    done <<< "${files}"
-
-    local status="pass"
-    if [[ ${missing} -gt 0 ]]; then
-        status="fail"
-    fi
-
+    done
+    local missing=${#missing_files[@]} total=${#SOURCE_FILES[@]}
     local detail_msg="${missing}/${total} files missing headers"
+    if [[ $total -eq 0 ]]; then
+        detail_msg="No source files found"
+    fi
     if [[ ${missing} -gt 0 ]]; then
         detail_msg="${detail_msg}; missing proper headers"
     fi
@@ -128,9 +99,9 @@ function headers_status() {
     jq -n \
         --arg status "${status}" \
         --arg detail "${detail_msg}" \
-        --argjson total ${total} \
-        --argjson missing ${missing} \
-        --argjson files "$(printf '%s\n' "${missing_files[@]}" | jq -R . | jq -s .)" \
+        --argjson total "${total}" \
+        --argjson missing "${missing}" \
+        --argjson files "$(array_to_json "${missing_files[@]}")" \
         '{status:$status, detail:$detail, total:$total, missing:$missing, files:$files}'
 }
 
@@ -277,194 +248,4 @@ function render_deps_status() {
         echo "  Violations:"
         echo "${json}" | jq -r '.violations[] | "    - " + .'
     fi
-}
-
-function check_license_file() {
-    local required_license="$1"
-
-    echo -n "Checking LICENSE file... "
-
-    if [[ ! -f "LICENSE" ]]; then
-        echo -e "${RED}FAIL${NC}"
-        echo "  → LICENSE file not found"
-        : $((CHECK_FAILURES++))
-        return
-    fi
-
-    # Check if LICENSE contains the SPDX identifier (case-insensitive, flexible matching)
-    # For "Apache-2.0" match "Apache", for "MIT" match "MIT", etc.
-    local license_pattern="${required_license}"
-    # Extract base name (e.g., "Apache-2.0" -> "Apache", "BSD-3-Clause" -> "BSD")
-    local license_base=$(echo "${required_license}" | sed 's/-.*//; s/\..*//')
-
-    if ! grep -qi "${license_base}" LICENSE; then
-        echo -e "${RED}FAIL${NC}"
-        echo "  → LICENSE file does not contain '${required_license}' (looking for '${license_base}')"
-        : $((CHECK_FAILURES++))
-        return
-    fi
-
-    # Check for placeholder/bogus text that indicates an incomplete license
-    local placeholder_patterns=(
-        '\[Full.*text.*here\]'
-        '\[.*license.*text.*\]'
-        'TODO'
-        'PLACEHOLDER'
-        '\[yyyy\]'
-        '\[name of copyright owner\]'
-        '\[fullname\]'
-    )
-
-    for pattern in "${placeholder_patterns[@]}"; do
-        if grep -qiE "${pattern}" LICENSE; then
-            echo -e "${RED}FAIL${NC}"
-            echo "  → LICENSE contains placeholder text: ${pattern}"
-            echo "  → Please replace with complete license text"
-            : $((CHECK_FAILURES++))
-            return
-        fi
-    done
-
-    echo -e "${GREEN}PASS${NC}"
-}
-
-function check_notice_file() {
-    echo -n "Checking NOTICE file... "
-
-    if [[ ! -f "NOTICE" ]]; then
-        echo -e "${YELLOW}WARN${NC}"
-        echo "  → NOTICE file not found (optional but recommended)"
-        return
-    fi
-
-    echo -e "${GREEN}PASS${NC}"
-}
-
-function check_readme_license() {
-    local required_license="$1"
-
-    echo -n "Checking README.md license section... "
-
-    if [[ ! -f "README.md" ]]; then
-        echo -e "${RED}FAIL${NC}"
-        echo "  → README.md not found"
-        : $((CHECK_FAILURES++))
-        return
-    fi
-
-    # Look for license mention (case-insensitive)
-    if ! grep -qi "license" README.md || ! grep -q "${required_license}" README.md; then
-        echo -e "${YELLOW}WARN${NC}"
-        echo "  → README.md should mention the license: ${required_license}"
-        : $((CHECK_FAILURES++))
-        return
-    fi
-
-    echo -e "${GREEN}PASS${NC}"
-}
-
-function check_source_headers() {
-    local required_license="$1"
-    local owner_name="$2"
-
-    echo "Checking source file headers..."
-
-    # Get all tracked source files (exclude data/config files like JSON, TOML, YAML, XML)
-    local files
-    files=$(git ls-files | grep -E '\.(sh|bash|py|js|ts|tsx|jsx|go|rs|c|cpp|h|hpp|java|rb|php|tex)$' | grep -v -E '\.(json|toml|yaml|yml|xml|md|txt)$' || true)
-
-    if [[ -z "${files}" ]]; then
-        echo "  No source files found to check"
-        return
-    fi
-
-    local total=0
-    local missing=0
-
-    while IFS= read -r file; do
-        : $((total++))
-
-        # Read first 20 lines
-        local header
-        header=$(head -n 20 "${file}")
-
-        # Check for SPDX identifier
-        local has_spdx=false
-        local has_copyright=false
-
-        if echo "${header}" | grep -q "SPDX-License-Identifier:.*${required_license}"; then
-            has_spdx=true
-        fi
-
-        if echo "${header}" | grep -E -q "Copyright.*(©|\(c\)).*${owner_name}"; then
-            has_copyright=true
-        fi
-
-        if [[ "${has_spdx}" == false ]] || [[ "${has_copyright}" == false ]]; then
-            MISSING_HEADERS+=("${file}")
-            : $((missing++))
-        fi
-    done <<< "${files}"
-
-    if [[ ${missing} -gt 0 ]]; then
-        echo -e "  ${RED}FAIL${NC}: ${missing}/${total} files missing proper headers"
-        for file in "${MISSING_HEADERS[@]}"; do
-            echo "    → ${file}"
-        done
-        : $((CHECK_FAILURES++))
-    else
-        echo -e "  ${GREEN}PASS${NC}: All ${total} source files have proper headers"
-    fi
-}
-
-function check_dependencies() {
-    echo "Checking dependency licenses..."
-
-    # Check for common manifest files
-    local manifests=()
-
-    [[ -f "package.json" ]] && manifests+=("package.json:npm")
-    [[ -f "requirements.txt" ]] && manifests+=("requirements.txt:pip")
-    [[ -f "Cargo.toml" ]] && manifests+=("Cargo.toml:cargo")
-    [[ -f "go.mod" ]] && manifests+=("go.mod:go")
-
-    if [[ ${#manifests[@]} -eq 0 ]]; then
-        echo "  No dependency manifests found, skipping"
-        return
-    fi
-
-    local has_policy
-    has_policy=$(get_dependency_policy)
-
-    if [[ -z "${has_policy}" ]]; then
-        echo -e "  ${YELLOW}SKIP${NC}: No dependencyPolicy defined in config"
-        return
-    fi
-
-    # For each manifest, try to extract dependency licenses
-    for manifest_info in "${manifests[@]}"; do
-        local manifest="${manifest_info%%:*}"
-        local pm="${manifest_info##*:}"
-
-        echo "  Checking ${manifest} (${pm})..."
-
-        case "${pm}" in
-            npm)
-                check_npm_licenses
-                ;;
-            pip|cargo|go)
-                echo -e "    ${YELLOW}TODO${NC}: ${pm} license checking not yet implemented"
-                ;;
-        esac
-    done
-}
-
-function check_npm_licenses() {
-    if [[ ! -d "node_modules" ]]; then
-        echo -e "    ${YELLOW}SKIP${NC}: node_modules not found (run npm install first)"
-        return
-    fi
-
-    # Placeholder message now removed; npm scanning handled in deps.sh
-    echo -e "    ${YELLOW}INFO${NC}: npm scanning handled by deps.sh"
 }

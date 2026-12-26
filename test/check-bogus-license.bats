@@ -8,11 +8,6 @@ setup() {
     cd "${REPO_DIR}"
 }
 
-teardown() {
-    cd /
-    rm -rf "${REPO_DIR}"
-}
-
 @test "check: detects placeholder '[Full text here]' in LICENSE" {
     create_config "MIT" "Test"
 
@@ -70,7 +65,7 @@ EOF
     # Use the actual canonical Apache template
     sed -e "s/\[yyyy\]/2025/g" \
         -e "s/\[name of copyright owner\]/Test Owner/g" \
-        /app/licenses/templates/Apache-2.0.txt > LICENSE
+        "$BATS_TEST_DIRNAME/../licenses/templates/Apache-2.0.txt" > LICENSE
 
     cat > README.md <<EOF
 # Test
@@ -91,7 +86,7 @@ EOF
     # Use the actual canonical MIT template
     sed -e "s/<year>/2025/g" \
         -e "s/<copyright holders>/Test Owner/g" \
-        /app/licenses/templates/MIT.txt > LICENSE
+        "$BATS_TEST_DIRNAME/../licenses/templates/MIT.txt" > LICENSE
 
     cat > README.md <<EOF
 # Test

@@ -207,43 +207,16 @@ function fix_source_headers() {
 
     echo "Fixing source file headers..."
 
-    local files
-    files=$(${GIT_CMD} ls-files | grep -E '\\.(sh|bash|py|js|ts|tsx|jsx|go|rs|c|cpp|h|hpp|java|rb|php|tex)$' | grep -v -E '\\.(json|toml|yaml|yml|xml|md|txt)$' || true)
-
-    if [[ -z "${files}" ]]; then
-        files=$(find . -type f \( -name "*.sh" -o -name "*.bash" -o -name "*.py" -o -name "*.js" -o -name "*.ts" -o -name "*.tsx" -o -name "*.jsx" -o -name "*.go" -o -name "*.rs" -o -name "*.c" -o -name "*.cpp" -o -name "*.h" -o -name "*.hpp" -o -name "*.java" -o -name "*.rb" -o -name "*.php" -o -name "*.tex" \) | grep -v -E '\\.(json|toml|yaml|yml|xml|md|txt)$' || true)
-    fi
-
-    if [[ -z "${files}" ]]; then
-        echo "  No source files found"
-        return
-    fi
-
-    local fixed=0
-
-    while IFS= read -r file; do
-        local header
-        header=$(head -n 20 "${file}")
-
-        local has_spdx=false
-        local has_copyright=false
-
-        if echo "${header}" | grep -E -q "SPDX-License-Identifier:.*${required_license}"; then
-            has_spdx=true
-        fi
-
-        if echo "${header}" | grep -E -q "Copyright.*${owner_name}"; then
-            has_copyright=true
-        fi
-
-        if [[ "${has_spdx}" == true ]] && [[ "${has_copyright}" == true ]]; then
+    local file fixed=0
+    load_sources || return 1
+    for file in "${SOURCE_FILES[@]}"; do
+        if has_header "$file" "$required_license" "$owner_name"; then
             continue
         fi
-
-        inject_header "${file}" "${required_license}" "${owner_name}" "${year}" "${header_template}"
+        inject_header "./$file" "$required_license" "$owner_name" "$year" "$header_template"
         : $((fixed++))
         : $((FIX_COUNT++))
-    done <<< "${files}"
+    done
 
     if [[ ${fixed} -gt 0 ]]; then
         echo -e "  ${GREEN}Fixed ${fixed} file(s)${NC}"
@@ -265,15 +238,17 @@ function inject_header() {
     local comment_end
 
     case "${ext}" in
-        sh|bash|py|rb) comment_line="#" ;;
+        sh|bash|py|rb|jq) comment_line="#" ;;
+        sql) comment_line="--" ;;
         tex) comment_line="%" ;;
-        js|ts|jsx|tsx|go|rs|c|cpp|h|hpp|java|php)
+        js|ts|mts|jsx|tsx|go|rs|c|cpp|h|hpp|java|php)
             comment_start="/*"; comment_line=" *"; comment_end=" */" ;;
         *) comment_line="#" ;;
     esac
 
     local tmp_file
-    tmp_file=$(mktemp)
+    tmp_file=$(mktemp "${file}.legalbro.XXXXXXXX")
+    cp -p "${file}" "${tmp_file}"
 
     local has_shebang=false
     if head -n 1 "${file}" | grep -q '^#!'; then

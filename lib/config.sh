@@ -57,6 +57,17 @@ function validate_config() {
         return 1
     fi
 
+    if ! jq -e '
+        if has("headerExcludes") then
+            .headerExcludes | type == "array" and all(.[];
+                type == "string" and length > 0 and
+                (test("^/|(^|/)\\.{1,2}(/|$)|//|[[:cntrl:]]") | not))
+        else true end
+    ' "$config_file" >/dev/null; then
+        echo "Invalid headerExcludes in $config_file. Use an array of relative paths." >&2
+        return 1
+    fi
+
     return 0
 }
 
