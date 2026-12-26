@@ -150,7 +150,11 @@ function scan_cargo() {
         notes+=("No dependencyPolicy defined for $manifest")
         return
     fi
-    if ! metadata=$(cargo metadata --offline --locked --format-version 1 --manifest-path "$manifest" 2>/dev/null); then
+    # Cargo discovers local configuration from its working directory. Only
+    # the host's toolchain and Cargo home belong to the scanner's environment.
+    local path=$manifest
+    [[ $path == /* ]] || path=$PWD/$path
+    if ! metadata=$(cd / && cargo metadata --offline --locked --format-version 1 --manifest-path "$path" 2>/dev/null); then
         violations+=("Cannot obtain locked offline metadata for $manifest. Check Cargo, the lockfile and the local cache.")
         return
     fi

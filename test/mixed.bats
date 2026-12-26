@@ -109,7 +109,7 @@ printf '%s\n' "$PWD" > "$FIXTURE_ROOT/cargo-cwd"
 cat "$FIXTURE_ROOT/metadata.json"
 CARGO
   chmod +x cargo
-  export FIXTURE_ROOT="$PWD" EXPECTED_MANIFEST=Cargo.toml
+  export FIXTURE_ROOT="$PWD" EXPECTED_MANIFEST="$PWD/Cargo.toml"
   export PATH="$PWD:$PATH"
 }
 
@@ -152,7 +152,6 @@ PACKAGE
 }
 
 @test "cargo: read nested manifests from outside the checkout" {
-  skip "Pending isolated Cargo invocation"
   fake_cargo
   mkdir 'rust project'
   touch 'rust project/Cargo.toml'
